@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>InfoBrief AI Agent · MVP</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"DM Sans"', 'system-ui', '-apple-system', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: "#f0f4ff",
+                100: "#e0e7ff",
+                200: "#c7d2fe",
+                500: "#5b6cf6",
+                600: "#4a52d4",
+                700: "#3d45b3",
+                900: "#1e2246"
+              },
+              surface: {
+                50: "#fafbfc",
+                100: "#f4f6f8",
+                200: "#e8ecf0",
+                300: "#d1d8e0"
+              },
+              pro: {
+                50: "#fdf9f0",
+                100: "#f9f0e0",
+                200: "#ecd9b8",
+                500: "#b8952e",
+                600: "#9a7b26",
+                700: "#7d6420"
+              }
+            },
+            boxShadow: {
+              soft: "0 2px 8px -2px rgba(0,0,0,0.06), 0 4px 16px -4px rgba(0,0,0,0.08)",
+              card: "0 0 0 1px rgba(0,0,0,0.04), 0 2px 6px -2px rgba(0,0,0,0.05)",
+              cardHover: "0 0 0 1px rgba(0,0,0,0.04), 0 8px 24px -8px rgba(0,0,0,0.08)",
+              glow: "0 0 0 1px rgba(91,108,246,0.12), 0 4px 14px -2px rgba(91,108,246,0.15)"
+            },
+            letterSpacing: {
+              tighter: "-0.02em",
+              tight: "-0.01em"
+            }
+          }
+        }
+      };
+    </script>
+
+    <style>
+      :root {
+        color-scheme: light;
+        --bg-base: #f8f9fb;
+        --border-subtle: rgba(0,0,0,0.06);
+        --text-primary: #1a1d24;
+        --text-secondary: #5c6370;
+        --text-muted: #8b92a0;
+        --pro-accent: #b8952e;
+        --pro-bg: #fdf9f0;
+      }
+      body {
+        font-family: "DM Sans", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+        background-color: var(--bg-base);
+        color: var(--text-primary);
+        letter-spacing: 0.01em;
+      }
+      .app-bg {
+        background:
+          radial-gradient(ellipse 120% 80% at 50% -20%, rgba(91,108,246,0.06), transparent 50%),
+          radial-gradient(ellipse 80% 50% at 100% 100%, rgba(91,108,246,0.04), transparent 45%),
+          var(--bg-base);
+      }
+      .glass-panel {
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--border-subtle);
+        box-shadow: 0 0 0 1px rgba(255,255,255,0.5) inset, 0 2px 10px -4px rgba(0,0,0,0.06);
+      }
+      .card-premium {
+        background: #fff;
+        border: 1px solid var(--border-subtle);
+        box-shadow: 0 0 0 1px rgba(0,0,0,0.02), 0 2px 8px -4px rgba(0,0,0,0.06);
+      }
+      .dot-animate span {
+        animation: dotPulse 1.4s infinite;
+      }
+      .dot-animate span:nth-child(2) { animation-delay: 0.2s; }
+      .dot-animate span:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes dotPulse {
+        0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+        40% { opacity: 1; transform: translateY(-2px); }
+      }
+      input:-webkit-autofill,
+      input:-webkit-autofill:hover,
+      input:-webkit-autofill:focus,
+      input:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 30px #fff inset !important;
+        -webkit-text-fill-color: var(--text-primary) !important;
+      }
+    </style>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+
+  <body class="antialiased">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      // --- 图标组件 ---
+      const IconWrapper = ({ children, className }) => (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`w-4 h-4 ${className || ''}`}
+        >
+          {children}
+        </svg>
+      );
+
+      const BotIcon = () => (
+        <IconWrapper>
+          <rect x="3" y="11" width="18" height="10" rx="2" />
+          <rect x="7" y="7" width="10" height="8" rx="2" />
+          <path d="M12 3v4" />
+          <circle cx="9" cy="11" r="1" />
+          <circle cx="15" cy="11" r="1" />
+        </IconWrapper>
+      );
+      const SparklesIcon = () => (
+        <IconWrapper>
+          <path d="M12 3l1.5 3.5L17 8l-3.5 1.5L12 13l-1.5-3.5L7 8l3.5-1.5L12 3z" />
+          <path d="M5 16l.7 1.3L7 18l-1.3.7L5 20l-.7-1.3L3 18l1.3-.7L5 16z" />
+          <path d="M19 14l.8 1.2L21 16l-1.2.8L19 18l-.8-1.2L17 16l1.2-.8L19 14z" />
+        </IconWrapper>
+      );
+      const SearchIcon = () => (
+        <IconWrapper>
+          <circle cx="11" cy="11" r="6" />
+          <path d="m20 20-3-3" />
+        </IconWrapper>
+      );
+      const MailIcon = () => (
+        <IconWrapper>
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <polyline points="3 7 12 13 21 7" />
+        </IconWrapper>
+      );
+      const ClockIcon = () => (
+        <IconWrapper>
+          <circle cx="12" cy="12" r="9" />
+          <polyline points="12 7 12 12 15 15" />
+        </IconWrapper>
+      );
+      const ArrowRightIcon = () => (
+        <IconWrapper>
+          <path d="M5 12h14" />
+          <path d="m13 6 6 6-6 6" />
+        </IconWrapper>
+      );
+      const FileSearchIcon = () => (
+        <IconWrapper>
+          <path d="M14 2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8" />
+          <polyline points="14 2 20 8 20 22" />
+          <circle cx="11" cy="14" r="2" />
+          <path d="m13 16 1.5 1.5" />
+        </IconWrapper>
+      );
+      const ActivityIcon = () => (
+        <IconWrapper>
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </IconWrapper>
+      );
+      const RadarIcon = () => (
+        <IconWrapper>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3v9l3 3" />
+          <circle cx="12" cy="12" r="3" />
+        </IconWrapper>
+      );
+      const SlidersIcon = () => (
+        <IconWrapper>
+          <line x1="4" y1="21" x2="4" y2="14" />
+          <line x1="4" y1="10" x2="4" y2="3" />
+          <line x1="12" y1="21" x2="12" y2="12" />
+          <line x1="12" y1="8" x2="12" y2="3" />
+          <line x1="20" y1="21" x2="20" y2="16" />
+          <line x1="20" y1="12" x2="20" y2="3" />
+          <line x1="2" y1="14" x2="6" y2="14" />
+          <line x1="10" y1="8" x2="14" y2="8" />
+          <line x1="18" y1="16" x2="22" y2="16" />
+        </IconWrapper>
+      );
+      const CheckCircleIcon = () => (
+        <IconWrapper>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m9 12 2 2 4-4" />
+        </IconWrapper>
+      );
+      const BadgeCheckIcon = () => (
+        <IconWrapper>
+          <path
+            d="M12 2l2.09 1.09L16.5 3 17 5.5 19 7.5 18.5 10 19 12.5 17 14.5 16.5 17 14.09 16.91 12 18 9.91 16.91 7.5 17 7 14.5 5 12.5 5.5 10 5 7.5 7 5.5 7.5 3 9.91 3.09 12 2z"
+            fill="none"
+          />
+          <path d="m9 12 2 2 4-4" />
+        </IconWrapper>
+      );
+      const ZapIcon = () => (
+        <IconWrapper>
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </IconWrapper>
+      );
+      const XIcon = () => (
+        <IconWrapper>
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </IconWrapper>
+      );
+      const StarIcon = () => (
+        <IconWrapper>
+          <polygon points="12 2 15 8.5 22 9.3 17 14 18.3 21 12 17.8 5.7 21 7 14 2 9.3 9 8.5 12 2" />
+        </IconWrapper>
+      );
+      const BriefcaseIcon = () => (
+        <IconWrapper>
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+        </IconWrapper>
+      );
+      const PuzzleIcon = () => (
+        <IconWrapper>
+          <path d="M19.439 15.439a6.04 6.04 0 0 0-3.645-1.928 2.5 2.5 0 1 1-1.418-4.706A6.04 6.04 0 0 0 16 3h2.5a.5.5 0 0 1 .5.5v2.5a6.04 6.04 0 0 0 1.929 3.645 2.5 2.5 0 1 1 4.706 1.418c.045.242.069.491.069.741a6 6 0 0 1-6.265 5.635z" />
+          <path d="M4.561 8.561a6.04 6.04 0 0 0 3.645 1.928 2.5 2.5 0 1 1 1.418 4.706A6.04 6.04 0 0 0 8 21H5.5a.5.5 0 0 1-.5-.5v-2.5a6.04 6.04 0 0 0-1.929-3.645 2.5 2.5 0 1 1-4.706-1.418A6.04 6.04 0 0 1 4.561 8.561z" />
+        </IconWrapper>
+      );
+      const LockIcon = () => (
+        <IconWrapper>
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </IconWrapper>
+      );
+      const UserIcon = () => (
+        <IconWrapper>
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </IconWrapper>
+      );
+      const LogOutIcon = () => (
+        <IconWrapper>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </IconWrapper>
+      );
+      const LinkIcon = () => (
+        <IconWrapper>
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </IconWrapper>
+      );
+      const EditIcon = () => (
+        <IconWrapper>
+          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+        </IconWrapper>
+      );
+      const SendIcon = () => (
+        <IconWrapper>
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </IconWrapper>
+      );
+      const CodeIcon = () => (
+        <IconWrapper>
+          <polyline points="16 18 22 12 16 6" />
+          <polyline points="8 6 2 12 8 18" />
+        </IconWrapper>
+      );
+
+      // --- 模拟后端存储 ---
+      const DB_KEY = "infobrief_db_v1";
+      
+      const fakeDB = {
+        getUsers: () => {
+          try {
+            return JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+          } catch { return {}; }
+        },
+        saveUser: (email, userData) => {
+          const users = fakeDB.getUsers();
+          users[email] = userData;
+          localStorage.setItem(DB_KEY, JSON.stringify(users));
+        },
+        getUser: (email) => {
+          const users = fakeDB.getUsers();
+          return users[email] || null;
+        }
+      };
+
+      // --- AI Service (Nodes) ---
+      const DEEPSEEK_API_KEY = "sk-caf666ea6cca4486b09e48844a017992";
+      const DEEPSEEK_API_URL = "https://api.deepseek.com/v1/chat/completions";
+      
+      const fetchDeepSeek = async (systemPrompt, userPrompt) => {
+         const response = await fetch(DEEPSEEK_API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${DEEPSEEK_API_KEY}`
+            },
+            body: JSON.stringify({
+              model: "deepseek-chat",
+              messages: [
+                { role: "system", content: systemPrompt },
+                { role: "user", content: userPrompt }
+              ],
+              temperature: 0.7,
+              max_tokens: 2500
+            })
+          });
+          if (!response.ok) throw new Error(`DeepSeek API Error: ${response.status}`);
+          const data = await response.json();
+          let content = data.choices?.[0]?.message?.content || "";
+          // Clean markdown code blocks
+          content = content.trim().replace(/^```(json|html)?\s*/i, "").replace(/\s*```$/, "").replace(/^```/, "");
+          return content;
+      };
+
+      const AIService = {
+        // Node 1: Planner
+        plan: async (topic) => {
+          const systemPrompt = `您是一名搜索情报专家。您的任务就是将用户关注的话题拆解为3-5个精准的搜索引擎关键词。
+输入变量：${topic}
+处理逻辑：
+1. 分析热点的核心实体（如公司、技术、政策）。
+2. 从“最新动态”、“数据指标”、“深度评论”三个维度进行拆解，侧重总结最新主题动态。
+3. 限制搜索时间范围为过去 60 天（两个月内）。
+输出格式：仅输出一个 JSON 格式的字符串数组，例如：["keys1", "keys2", "keys3"] 。`;
+          
+          const result = await fetchDeepSeek(systemPrompt, `请生成针对主题 "${topic}" 的搜索关键词。`);
+          try {
+             return JSON.parse(result);
+          } catch(e) {
+             console.error("Planner Parse Error", e);
+             return [topic]; // Fallback
+          }
+        },
+
+        // Node 2: Reader & Writer（支持无检索结果时的兜底；若用户填写了期望分析模块，则按该模块组织总结）
+        readAndWrite: async (searchResults, topic, userProfile) => {
+           const results = searchResults?.results;
+           const hasResults = Array.isArray(results) && results.length > 0;
+           const modulesText = (userProfile?.modules || "").trim();
+           const modulesList = modulesText ? modulesText.split(/[;；]/).map((m) => m.trim()).filter(Boolean) : [];
+           const hasModules = modulesList.length > 0;
+           const modulesConstraint = hasModules
+             ? `【重要】用户指定的期望分析模块如下，请严格按照这些模块组织总结内容，每个模块至少有一个对应段落或要点，结构须围绕这些模块展开：\n${modulesList.map((m, i) => `${i + 1}. ${m}`).join("\n")}\n`
+             : "";
+
+           if (!hasResults) {
+             const fallbackPrompt = `您是资深情报分析师。当前未检索到「${topic || "该主题"}」在近两个月内的新闻数据，请基于公开知识为该主题生成一份「最新主题动态概览」。
+${modulesConstraint ? modulesConstraint + "请按上述模块组织内容；若某模块暂无可靠信息，可简要写“该方向值得持续关注”。\n" : ""}
+要求：
+1. 开头注明：以下为基于公开知识的主题概览，暂无近两月内检索数据。
+2. 围绕该主题总结：近期可能的热点方向、行业趋势、关键概念或政策背景。
+3. 结构清晰${hasModules ? "，严格按用户期望的分析模块分块呈现" : "：核心事实、深度洞察、关键趋势"}；严禁编造具体数据或新闻，可写“值得持续关注”等中性表述。
+请以清晰的文本结构返回。`;
+             return await fetchDeepSeek(
+               "您是资深情报分析师，擅长在缺少实时数据时仍输出有价值的话题概览；若用户指定了分析模块，则严格按模块组织内容。",
+               fallbackPrompt
+             );
+           }
+
+           const searchContext = results.map((r, i) => `[${i+1}] ${r.title}\n摘要: ${r.content || ""}\nURL: ${r.url || ""}`).join("\n\n");
+           const systemPrompt = `您是资深情报分析师。请对以下搜索结果进行去重与提炼，生成一份专属情报分析，侧重总结最新主题动态。
+${modulesConstraint}
+输入指标：搜索结果列表（时间范围：近两个月内）
+约束条件：
+1. 去重：避免多条讲同一件事，相同合并事实。
+2. 信源：必须在对应事实后附[来源：链接]。
+3. 幻觉控制：若无确实凿信息，用“暂无明确数据”等表述，严禁编造。
+撰写：总结近两月最核心波动。${hasModules ? "内容结构必须按用户期望的分析模块组织，每个模块对应明确的小节或要点。" : ""}
+${hasModules ? "请按以下模块分块撰写，每块内可含：核心事实、深度洞察、关键数据。" : "- 核心事实：发生了什么？\n- 深度洞察：对行业的潜在影响是什么？\n- 关键数据：若有具体数字请保留。"}
+
+请以清晰的文本结构返回。`;
+
+           return await fetchDeepSeek(systemPrompt, `搜索结果如下：\n${searchContext}`);
+        },
+
+        // Node 3: Reviewer（若用户指定了期望分析模块，则确保结论与 insights 按这些模块组织或标注）
+        review: async (draftContent, userProfile, feedbackConstraint) => {
+           const persona = userProfile.jobTitle || "通用读者";
+           const modulesText = (userProfile?.modules || "").trim();
+           const modulesList = modulesText ? modulesText.split(/[;；]/).map((m) => m.trim()).filter(Boolean) : [];
+           const hasModules = modulesList.length > 0;
+           const modulesInstruction = hasModules
+             ? `\n用户期望的分析模块：${modulesList.join("、")}。请确保 conclusion 与 insights 严格按这些模块组织或体现：insights 的 title 应尽量对应到上述模块（如「${modulesList[0]}」），或至少在 description 中明确归属到某一模块；若草稿中缺少某模块，可基于草稿内容合理归纳补充该模块的要点。`
+             : "";
+           const constraintText = feedbackConstraint ? `注意用户之前的反馈：${feedbackConstraint}。请根据此反馈进行针对性调整（如负面约束）。` : "";
+
+           const systemPrompt = `您是内容质量官。请检查当前的简报是否符合用户的职业画像与期望的分析维度。
+用户职业/角色：${persona}${modulesInstruction}
+
+任务：
+1. 检查术语使用是否专业。
+2. 如果用户是投资人，请确保包含更多财务或市场占有率数据。
+3. 内容如果太啰嗦，请进行专业精简。
+${constraintText}
+
+最后，请务必将修改后的内容整理为严格的 JSON 格式以便前端展示，结构如下：
+{
+  "conclusion": "一句话核心结论",
+  "insights": [{"title": "标题", "description": "内容"}],
+  "actions": [{"title": "建议", "description": "内容"}]
+}`;
+           
+           const result = await fetchDeepSeek(systemPrompt, `初稿内容：\n${draftContent}`);
+           try {
+             return JSON.parse(result);
+           } catch(e) {
+             // Fallback minimal structure
+             return {
+                conclusion: "AI 生成的内容结构化解析失败，以下是原文：",
+                insights: [{title: "原文内容", description: result}],
+                actions: []
+             };
+           }
+        }
+      };
+
+      // 去除 Markdown 粗体符号（**）等，保证预览与邮件为纯文本
+      const stripMarkdownBold = (text) => {
+        if (text == null || typeof text !== "string") return "";
+        return text.replace(/\*\*/g, "").replace(/\*([^*]+)\*/g, "$1").trim();
+      };
+
+      // 根据 Reviewer 输出的 JSON 生成邮件 HTML（替代原 Formatter 节点）
+      const contentToEmailHtml = (content, topic) => {
+        if (!content) return "";
+        const conclusion = stripMarkdownBold(content.conclusion || "");
+        const insights = (content.insights || []).map((i) => `
+          <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+            <strong style="color:#1e293b;">${stripMarkdownBold(i.title || "").replace(/</g, "&lt;")}</strong><br/>
+            <span style="color:#475569;font-size:14px;">${stripMarkdownBold(i.description || "").replace(/</g, "&lt;").replace(/\n/g, "<br/>")}</span>
+          </td></tr>`).join("");
+        const actions = (content.actions || []).map((a) => `
+          <li style="margin:6px 0;color:#475569;">${stripMarkdownBold(a.title || "").replace(/</g, "&lt;")}：${stripMarkdownBold(a.description || "").replace(/</g, "&lt;").replace(/\n/g, "<br/>")}</li>`).join("");
+        return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:system-ui,sans-serif;background:#f8fafc;margin:0;padding:20px;">
+<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06);overflow:hidden;">
+  <div style="background:linear-gradient(135deg,#4b6bff,#0ea5e9);color:#fff;padding:20px 24px;">
+    <h1 style="margin:0;font-size:18px;">InfoBrief · ${(topic || "智能简报").replace(/</g, "&lt;")}</h1>
+    <p style="margin:8px 0 0;font-size:13px;opacity:0.95;">最新总结</p>
+  </div>
+  <div style="padding:24px;">
+    <p style="color:#1e293b;font-size:16px;font-weight:600;margin:0 0 16px;">${conclusion.replace(/</g, "&lt;").replace(/\n/g, "<br/>")}</p>
+    ${insights ? `<table style="width:100%;margin:16px 0;"><tbody>${insights}</tbody></table>` : ""}
+    ${actions ? `<p style="color:#1e293b;font-weight:600;margin:16px 0 8px;">可行动建议</p><ul style="margin:0;padding-left:20px;">${actions}</ul>` : ""}
+  </div>
+  <div style="padding:16px 24px;background:#f1f5f9;font-size:12px;color:#64748b;">若未收到邮件请检查垃圾箱，将发件人加入白名单。</div>
+</div></body></html>`;
+      };
+
+      const Layout = ({ children, user, onLogout }) => {
+        const year = new Date().getFullYear();
+        return (
+          <div className="min-h-screen app-bg flex flex-col items-center justify-center px-4 py-10 sm:py-12">
+            <div className="w-full max-w-5xl space-y-10">
+              <header className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-glow">
+                    <BotIcon />
+                  </div>
+                  <div>
+                    <h1 className="text-lg font-semibold text-[var(--text-primary)] tracking-tight">
+                      InfoBrief
+                    </h1>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-surface-100 text-[11px] text-[var(--text-secondary)] border border-surface-200 px-2 py-0.5 mt-0.5">
+                      <SparklesIcon className="w-3 h-3" />
+                      MVP
+                    </span>
+                  </div>
+                </div>
+                {user ? (
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-[var(--text-muted)] hidden sm:block font-medium">
+                      {user.email}
+                    </span>
+                    <button onClick={onLogout} className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-surface-100 transition-colors" title="退出登录">
+                      <LogOutIcon />
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-xs text-[var(--text-muted)]">请先登录</span>
+                )}
+              </header>
+
+              <main className="glass-panel rounded-3xl p-6 sm:p-10 border-surface-200/60">
+                {children}
+              </main>
+
+              <footer className="text-[11px] text-[var(--text-muted)] flex justify-between items-center pt-1">
+                <span>© {year} InfoBrief</span>
+                <span>React · Tailwind</span>
+              </footer>
+            </div>
+          </div>
+        );
+      };
+
+      const validateEmail = (email) => {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        return emailRegex.test(email);
+      };
+
+      // --- Auth Screen ---
+      const AuthScreen = ({ onLogin }) => {
+        const [isLogin, setIsLogin] = useState(true);
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+        const [error, setError] = useState("");
+        const [loading, setLoading] = useState(false);
+
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          setError("");
+          
+          if (!email || !password) {
+            setError("请填写所有字段");
+            return;
+          }
+          if (!validateEmail(email)) {
+            setError("邮箱格式不正确");
+            return;
+          }
+          if (!isLogin && password.length < 8) {
+             setError("密码长度需至少8位");
+             return;
+          }
+
+          setLoading(true);
+          setTimeout(() => {
+            const existingUser = fakeDB.getUser(email);
+
+            if (isLogin) {
+              if (existingUser && existingUser.password === password) {
+                onLogin(existingUser);
+              } else {
+                setError("邮箱或密码错误");
+              }
+            } else {
+              if (existingUser) {
+                setError("该邮箱已被注册");
+              } else {
+                const newUser = {
+                  email,
+                  password,
+                  subscriptions: [],
+                  userProfile: { jobTitle: "", modules: "" }
+                };
+                fakeDB.saveUser(email, newUser);
+                onLogin(newUser);
+              }
+            }
+            setLoading(false);
+          }, 600);
+        };
+
+        return (
+          <div className="flex flex-col items-center justify-center py-8 space-y-8 max-w-sm mx-auto">
+            <div className="text-center space-y-2">
+              <h2 className="text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+                {isLogin ? "欢迎回来" : "创建账户"}
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                {isLogin ? "登录以管理您的智能简报订阅" : "注册以开始您的信息追踪之旅"}
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="w-full space-y-5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[var(--text-secondary)] ml-0.5">邮箱</label>
+                <div className="flex items-center gap-2.5 rounded-2xl border border-surface-200 bg-white px-4 py-3 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10 transition-all shadow-card">
+                  <MailIcon className="text-[var(--text-muted)] flex-shrink-0" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="bg-transparent outline-none text-sm flex-1 placeholder:text-[var(--text-muted)] text-[var(--text-primary)]"
+                    placeholder="name@example.com"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-[var(--text-secondary)] ml-0.5">密码</label>
+                <div className="flex items-center gap-2.5 rounded-2xl border border-surface-200 bg-white px-4 py-3 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10 transition-all shadow-card">
+                  <LockIcon className="text-[var(--text-muted)] flex-shrink-0" />
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="bg-transparent outline-none text-sm flex-1 placeholder:text-[var(--text-muted)] text-[var(--text-primary)]"
+                    placeholder="••••••••"
+                  />
+                </div>
+                {!isLogin && <p className="text-[10px] text-[var(--text-muted)] ml-0.5">密码需至少 8 位</p>}
+              </div>
+
+              {error && <div className="text-xs text-red-600 text-center font-medium">{error}</div>}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-2xl bg-brand-600 hover:bg-brand-700 text-white py-3 text-sm font-medium transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-glow"
+              >
+                {loading && <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />}
+                {isLogin ? "登 录" : "注 册"}
+              </button>
+            </form>
+
+            <p className="text-xs text-[var(--text-secondary)]">
+              {isLogin ? "还没有账号？" : "已有账号？"}
+              <button
+                onClick={() => { setIsLogin(!isLogin); setError(""); }}
+                className="ml-1 text-brand-600 hover:text-brand-700 font-medium"
+              >
+                {isLogin ? "去注册" : "去登录"}
+              </button>
+            </p>
+          </div>
+        );
+      };
+
+      // Landing
+      const Landing = ({
+        topic,
+        email, 
+        frequency,
+        scheduleConfig,
+        userProfile,
+        setTopic,
+        setFrequency,
+        setScheduleConfig,
+        setUserProfile,
+        onStart,
+        currentSubCount,
+        onGoDashboard,
+        isEditing 
+      }) => {
+        const generateHourOptions = () => {
+          const hours = [];
+          for (let i = 0; i < 24; i++) {
+            hours.push({
+              value: i,
+              label: `${String(i).padStart(2, '0')}:00 - ${String(i + 1).padStart(2, '0')}:00`
+            });
+          }
+          return hours;
+        };
+
+        const hourOptions = generateHourOptions();
+        const weekDays = [
+          { value: 1, label: '周一' },
+          { value: 2, label: '周二' },
+          { value: 3, label: '周三' },
+          { value: 4, label: '周四' },
+          { value: 5, label: '周五' },
+          { value: 6, label: '周六' },
+          { value: 0, label: '周日' }
+        ];
+
+        const monthDays = Array.from({ length: 31 }, (_, i) => ({
+          value: i + 1,
+          label: `${i + 1}号`
+        }));
+
+        const isLimitReached = !isEditing && currentSubCount >= 3;
+
+        const isValid = topic && scheduleConfig.hour !== null && 
+          (frequency !== 'weekly' || scheduleConfig.weekDay !== null) &&
+          (frequency !== 'monthly' || scheduleConfig.monthDay !== null);
+
+        return (
+          <div className="space-y-8">
+            <div className="space-y-3">
+              <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
+                {isEditing ? "修改订阅设置" : "订阅您关心的任何主题简报"}
+              </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed">
+                  {isEditing
+                    ? "调整您的推送偏好和分析侧重点。修改后，下次推送将应用新配置。"
+                    : <>输入您关心的主题，InfoBrief 将为您 <span className="text-brand-600 font-medium">持续扫描、分析并总结</span> 高价值信息。</>}
+                </p>
+                <div className="flex items-center gap-3 flex-shrink-0">
+                  {!isEditing && (
+                    <span className={`text-xs px-3 py-1.5 rounded-full border font-medium ${isLimitReached ? "border-red-200/80 bg-red-50 text-red-600" : "border-surface-200 bg-surface-50 text-[var(--text-secondary)]"}`}>
+                      {currentSubCount}/3
+                    </span>
+                  )}
+                  <button onClick={onGoDashboard} className="text-xs font-medium text-[var(--text-muted)] hover:text-brand-600 transition-colors flex items-center gap-1">
+                    {isEditing ? "取消返回" : "查看已有订阅"} <ArrowRightIcon className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1">
+                  <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">追踪主题 {isEditing && <span className="font-normal text-[var(--text-muted)]">(不可修改)</span>}</label>
+                  <div className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 transition-all shadow-card ${isEditing ? "bg-surface-100 border-surface-200 cursor-not-allowed opacity-90" : "bg-white border-surface-200 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10"}`}>
+                    <SearchIcon className="text-[var(--text-muted)] flex-shrink-0" />
+                    <input
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      placeholder="例如：LLM 安全趋势、OpenAI 产品路线、Web3 监管..."
+                      disabled={isEditing}
+                      className="bg-transparent outline-none text-sm flex-1 placeholder:text-[var(--text-muted)] text-[var(--text-primary)]"
+                    />
+                    {isEditing && <LockIcon className="w-3 h-3 text-[var(--text-muted)]" />}
+                  </div>
+                </div>
+              </div>
+
+              <div className="card-premium rounded-2xl p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-brand-600">个性化定制</span>
+                  <span className="text-[10px] text-[var(--text-muted)]">(可选)</span>
+                  <div className="h-px bg-surface-200 flex-1" />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">职业/角色</label>
+                    <div className="flex items-center gap-2 rounded-xl border border-surface-200 bg-white px-3 py-2.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10 transition-all shadow-card">
+                      <BriefcaseIcon className="text-[var(--text-muted)] flex-shrink-0" />
+                      <input
+                        value={userProfile.jobTitle}
+                        onChange={(e) => setUserProfile({...userProfile, jobTitle: e.target.value})}
+                        placeholder="例如：产品经理、投资分析师"
+                        className="bg-transparent outline-none text-xs flex-1 placeholder:text-[var(--text-muted)] text-[var(--text-primary)]"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">期望分析模块 (分号隔开)</label>
+                    <div className="flex items-center gap-2 rounded-xl border border-surface-200 bg-white px-3 py-2.5 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10 transition-all shadow-card">
+                      <PuzzleIcon className="text-[var(--text-muted)] flex-shrink-0" />
+                      <input
+                        value={userProfile.modules}
+                        onChange={(e) => setUserProfile({...userProfile, modules: e.target.value})}
+                        placeholder="竞品动态; 商业模式; 技术突破"
+                        className="bg-transparent outline-none text-xs flex-1 placeholder:text-[var(--text-muted)] text-[var(--text-primary)]"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p className="text-[10px] text-[var(--text-muted)]">填写后，AI 将优先按指定模块生成简报。</p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <div className="flex-1">
+                  <label className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 block">接收邮箱</label>
+                  <div className="flex items-center gap-2.5 rounded-2xl border border-surface-200 bg-surface-50 px-4 py-2.5 cursor-not-allowed">
+                    <MailIcon className="text-[var(--text-muted)]" />
+                    <input value={email} readOnly type="email" className="bg-transparent outline-none text-sm flex-1 text-[var(--text-muted)] cursor-not-allowed" />
+                    <LockIcon className="text-[var(--text-muted)] w-3 h-3" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-xs font-medium text-[var(--text-secondary)] block">推送频率与时间</label>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="w-full sm:w-36">
+                    <div className="flex items-center gap-2.5 rounded-2xl border border-surface-200 bg-white px-4 py-2.5 shadow-card text-[var(--text-primary)]">
+                      <ClockIcon className="text-[var(--text-muted)] flex-shrink-0" />
+                      <select
+                        value={frequency}
+                        onChange={(e) => {
+                          setFrequency(e.target.value);
+                          setScheduleConfig({
+                            hour: null,
+                            weekDay: null,
+                            monthDay: null
+                          });
+                        }}
+                        className="bg-transparent outline-none text-sm flex-1 cursor-pointer"
+                      >
+                        <option value="daily">每天</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly">每月</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {frequency === 'daily' && (
+                    <div className="flex-1">
+                      <select
+                        value={scheduleConfig.hour !== null ? scheduleConfig.hour : ''}
+                        onChange={(e) => setScheduleConfig({ ...scheduleConfig, hour: e.target.value ? parseInt(e.target.value) : null })}
+                        className="w-full rounded-2xl border border-surface-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 shadow-card text-[var(--text-primary)] cursor-pointer"
+                      >
+                        <option value="">选择推送时间（1小时时间段）</option>
+                        {hourOptions.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {frequency === 'weekly' && (
+                    <>
+                      <div className="w-full sm:w-32">
+                        <select
+                          value={scheduleConfig.weekDay !== null ? scheduleConfig.weekDay : ''}
+                          onChange={(e) => setScheduleConfig({ ...scheduleConfig, weekDay: e.target.value ? parseInt(e.target.value) : null })}
+                          className="w-full rounded-2xl border border-surface-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 shadow-card text-[var(--text-primary)] cursor-pointer"
+                        >
+                          <option value="">选择周几</option>
+                          {weekDays.map((day) => (
+                            <option key={day.value} value={day.value}>
+                              {day.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex-1">
+                        <select
+                          value={scheduleConfig.hour !== null ? scheduleConfig.hour : ''}
+                          onChange={(e) => setScheduleConfig({ ...scheduleConfig, hour: e.target.value ? parseInt(e.target.value) : null })}
+                          className="w-full rounded-2xl border border-surface-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 shadow-card text-[var(--text-primary)] cursor-pointer"
+                        >
+                          <option value="">选择推送时间（1小时时间段）</option>
+                          {hourOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+                  {frequency === 'monthly' && (
+                    <>
+                      <div className="w-full sm:w-32">
+                        <select
+                          value={scheduleConfig.monthDay !== null ? scheduleConfig.monthDay : ''}
+                          onChange={(e) => setScheduleConfig({ ...scheduleConfig, monthDay: e.target.value ? parseInt(e.target.value) : null })}
+                          className="w-full rounded-2xl border border-surface-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 shadow-card text-[var(--text-primary)] cursor-pointer"
+                        >
+                          <option value="">选择日期</option>
+                          {monthDays.map((day) => (
+                            <option key={day.value} value={day.value}>
+                              {day.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex-1">
+                        <select
+                          value={scheduleConfig.hour !== null ? scheduleConfig.hour : ''}
+                          onChange={(e) => setScheduleConfig({ ...scheduleConfig, hour: e.target.value ? parseInt(e.target.value) : null })}
+                          className="w-full rounded-2xl border border-surface-200 bg-white px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 shadow-card text-[var(--text-primary)] cursor-pointer"
+                        >
+                          <option value="">选择推送时间（1小时时间段）</option>
+                          {hourOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2">
+              <button
+                onClick={onStart}
+                disabled={!isValid}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-medium bg-brand-600 text-white shadow-glow hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              >
+                <span>{isEditing ? "更新并预览" : "开始生成监测摘要"}</span>
+                <ArrowRightIcon />
+              </button>
+              <p className="text-[11px] text-[var(--text-muted)]">AI Agent · 实时联网分析</p>
+            </div>
+          </div>
+        );
+      };
+
+      // Processing
+      const Processing = ({ topic, workflowStage }) => {
+        // workflowStage: 'planning' | 'searching' | 'reading' | 'reviewing'
+        
+        const stages = [
+          { id: 'planning', label: "Planning", detail: "拆解话题为精准搜索词 (Planner Node)" },
+          { id: 'searching', label: "Searching", detail: "全网扫描最新信源 (Tavily API)" },
+          { id: 'reading', label: "Reading & Writing", detail: "信息去重、归纳与草稿合成 (Reader Node)" },
+          { id: 'reviewing', label: "Reviewing", detail: "基于画像审核并优化 (Reviewer Node)" }
+        ];
+
+        // 找出当前 stage 的 index
+        const currentIdx = stages.findIndex(s => s.id === workflowStage);
+        
+        return (
+          <div className="space-y-8">
+            <div className="space-y-2">
+              <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+                AI Agent 正在协作处理
+              </h2>
+              <p className="text-sm text-[var(--text-secondary)]">
+                主题：<span className="text-brand-600 font-medium">{topic || "（自适应智能主题）"}</span>
+              </p>
+            </div>
+            <ol className="space-y-3">
+              {stages.map((s, i) => {
+                const isCompleted = i < currentIdx;
+                const isCurrent = i === currentIdx;
+                const isPending = i > currentIdx;
+                return (
+                  <li
+                    key={s.id}
+                    className={`flex items-start gap-4 rounded-2xl border px-4 py-3.5 transition-all duration-300 card-premium
+                      ${isCurrent ? "border-brand-500/30 bg-brand-50/60" : ""}
+                      ${!isCurrent ? "border-surface-200" : ""}
+                      ${isPending ? "opacity-60" : "opacity-100"}
+                    `}
+                  >
+                    <div className="mt-0.5">
+                      <div className={`h-8 w-8 rounded-xl flex items-center justify-center transition-colors
+                        ${isCurrent ? "bg-brand-600 text-white shadow-glow" : ""}
+                        ${isCompleted ? "bg-brand-100 text-brand-600" : ""}
+                        ${isPending ? "bg-surface-100 text-[var(--text-muted)]" : ""}
+                      `}>
+                        {isCompleted ? <CheckCircleIcon /> : (isCurrent ? <ActivityIcon className="animate-spin" /> : <RadarIcon />)}
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[11px] font-semibold uppercase tracking-wider ${isCurrent ? "text-brand-600" : "text-[var(--text-muted)]"}`}>
+                          Node 0{i + 1}
+                        </span>
+                        {isCurrent && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse" />}
+                      </div>
+                      <div className={`text-sm font-medium mt-0.5 ${isCurrent ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"}`}>{s.label}</div>
+                      <p className="text-xs text-[var(--text-muted)] mt-1">{s.detail}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="text-xs text-[var(--text-muted)] flex items-center gap-1 dot-animate justify-center mt-6">
+              <span>•</span><span>•</span><span>•</span>
+              <span className="ml-1">工作流执行中</span>
+            </p>
+          </div>
+        );
+      };
+
+      // Result
+      const ResultView = ({ topic, aiContent, searchResults, isLoading, error, onRefine, onConfirm, onGoDashboard, isEditing, pendingPush }) => {
+        const [refineText, setRefineText] = useState("");
+
+        const content = aiContent;
+
+        return (
+          <div className="flex flex-col lg:flex-row gap-8">
+            <div className="flex-1 space-y-5">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+                  {isLoading ? "正在生成智能摘要" : "最新智能摘要已准备就绪"}
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  主题：<span className="text-brand-600 font-medium">{topic || "自适应智能主题"}</span>
+                </p>
+              </div>
+
+              {error && !isLoading && (
+                <div className="rounded-2xl border border-red-200/80 bg-red-50/80 px-5 py-4 text-sm text-red-700">
+                  <div className="font-medium mb-2">生成失败</div>
+                  <p className="text-xs text-red-600 mb-3">{error}</p>
+                  <button onClick={() => onRefine("")} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium bg-white border border-red-200 text-red-600 hover:bg-red-50 transition-all">
+                    重试生成
+                  </button>
+                </div>
+              )}
+
+              {!isLoading && content && (
+                <article className="card-premium rounded-2xl px-5 py-5 sm:px-6 sm:py-6 text-sm leading-relaxed max-h-[500px] overflow-y-auto">
+                    <div className="space-y-6">
+                        {content.conclusion && (
+                        <>
+                            <section className="space-y-3">
+                            <h3 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-2">
+                                <span className="w-1 h-4 bg-brand-500 rounded-full" />
+                                一句话结论
+                            </h3>
+                            <p className="text-[var(--text-primary)] leading-relaxed pl-3 font-medium">
+                                {stripMarkdownBold(content.conclusion)}
+                            </p>
+                            </section>
+                            <div className="h-px bg-surface-200" />
+                        </>
+                        )}
+                        {content.insights && content.insights.length > 0 && (
+                            <>
+                                <section className="space-y-4">
+                                <h3 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-2">
+                                    <span className="w-1 h-4 bg-brand-500 rounded-full" />
+                                    核心洞察与关键数据
+                                </h3>
+                                <ol className="space-y-4 pl-3">
+                                    {content.insights.map((insight, index) => (
+                                    <li key={index} className="space-y-1.5">
+                                        <div className="flex items-start gap-3">
+                                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-brand-50 text-brand-600 text-xs font-semibold flex-shrink-0">
+                                            {index + 1}
+                                        </span>
+                                        <div className="flex-1 space-y-1 min-w-0">
+                                            {insight.title && <div className="font-medium text-[var(--text-primary)]">{stripMarkdownBold(insight.title)}</div>}
+                                            <p className="text-[var(--text-secondary)] text-sm leading-relaxed">{stripMarkdownBold(insight.description)}</p>
+                                        </div>
+                                        </div>
+                                    </li>
+                                    ))}
+                                </ol>
+                                </section>
+                                <div className="h-px bg-surface-200" />
+                            </>
+                        )}
+                        {content.actions && content.actions.length > 0 && (
+                        <>
+                        <section className="space-y-4">
+                            <h3 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-2">
+                            <span className="w-1 h-4 bg-brand-500 rounded-full" />
+                            可行动建议
+                            </h3>
+                            <ul className="space-y-3 pl-3">
+                            {content.actions.map((action, index) => (
+                                <li key={index} className="flex items-start gap-3">
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-brand-50 text-brand-600 mt-0.5 flex-shrink-0">
+                                    <CheckCircleIcon />
+                                </span>
+                                <div className="flex-1 space-y-1 min-w-0">
+                                    {action.title && <div className="font-medium text-[var(--text-primary)]">{stripMarkdownBold(action.title)}</div>}
+                                    <p className="text-[var(--text-secondary)] text-sm leading-relaxed">{stripMarkdownBold(action.description)}</p>
+                                </div>
+                                </li>
+                            ))}
+                            </ul>
+                        </section>
+                        <div className="h-px bg-surface-200" />
+                        </>
+                        )}
+
+                        {searchResults && searchResults.results && searchResults.results.length > 0 && (
+                        <section className="space-y-3">
+                            <h3 className="text-sm font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-2">
+                            <span className="w-1 h-4 bg-surface-300 rounded-full" />
+                            参考来源
+                            </h3>
+                            <ul className="space-y-2 pl-3">
+                            {searchResults.results.slice(0, 5).map((result, idx) => (
+                                <li key={idx} className="flex items-start gap-2 text-xs">
+                                <span className="text-[var(--text-muted)] mt-0.5">[{idx + 1}]</span>
+                                <a href={result.url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:text-brand-700 break-all">
+                                    {result.title} <LinkIcon className="inline w-3 h-3 ml-0.5 opacity-60" />
+                                </a>
+                                </li>
+                            ))}
+                            </ul>
+                        </section>
+                        )}
+                    </div>
+                </article>
+              )}
+
+              {(!isLoading || content) && (
+                <div className="flex flex-col gap-4">
+                   <div className="flex gap-2 w-full">
+                       <input
+                         value={refineText}
+                         onChange={(e) => setRefineText(e.target.value)}
+                         placeholder="反馈优化，如：太啰嗦、不相关（将作为约束传入 Reviewer）"
+                         className="flex-1 rounded-2xl border border-surface-200 bg-white px-4 py-2.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 transition-all placeholder:text-[var(--text-muted)] shadow-card"
+                         disabled={isLoading}
+                       />
+                       <button
+                         onClick={() => onRefine(refineText)}
+                         disabled={isLoading}
+                         className="inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-medium border border-surface-200 bg-white text-[var(--text-secondary)] hover:border-brand-500 hover:text-brand-600 disabled:opacity-50 transition-all shadow-card whitespace-nowrap"
+                       >
+                         <SlidersIcon />
+                         更新约束
+                       </button>
+                   </div>
+                   <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                     {pendingPush && (
+                       <p className="text-xs text-brand-600 font-medium flex items-center gap-1.5">
+                         <span className="w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
+                         正在推送到您的邮箱…
+                       </p>
+                     )}
+                     <button
+                       onClick={onConfirm}
+                       disabled={isLoading || !content || error || pendingPush}
+                       className="inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 shadow-glow disabled:opacity-50 disabled:cursor-not-allowed transition-all w-full sm:w-auto"
+                     >
+                       <CheckCircleIcon />
+                       {isEditing ? "保存修改" : "确认订阅"}
+                     </button>
+                     <button onClick={onGoDashboard} className="text-xs text-[var(--text-muted)] hover:text-brand-600 transition-colors text-center sm:text-right">
+                       查看所有订阅 →
+                     </button>
+                   </div>
+                </div>
+              )}
+            </div>
+
+            <aside className="w-full lg:w-52 space-y-3">
+              <div className="card-premium rounded-2xl px-4 py-4 text-xs border-surface-200">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-pro-50 text-pro-600 border border-pro-200 text-[10px] font-semibold px-2 py-0.5">
+                    <BadgeCheckIcon />
+                    Pro
+                  </span>
+                  <span className="text-[10px] text-[var(--text-muted)]">高信噪比 · 智能监测</span>
+                </div>
+                <ul className="space-y-2 text-[var(--text-secondary)]">
+                  <li className="flex items-start gap-2"><SparklesIcon className="text-brand-500 flex-shrink-0 mt-0.5" /><span>Planner：意图拆解与精准搜索</span></li>
+                  <li className="flex items-start gap-2"><SparklesIcon className="text-brand-500 flex-shrink-0 mt-0.5" /><span>Reader：跨源验证与去重</span></li>
+                  <li className="flex items-start gap-2"><SparklesIcon className="text-brand-500 flex-shrink-0 mt-0.5" /><span>Reviewer：角色化深度审查</span></li>
+                </ul>
+              </div>
+            </aside>
+          </div>
+        );
+      };
+
+      // Dashboard
+      const Dashboard = ({
+        subscriptions,
+        onUnsubscribe,
+        onEdit,
+        onPushSubscription,
+        onUpgradePro,
+        onBackToLanding,
+        onLogout
+      }) => {
+        return (
+          <div className="space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+                  订阅面板
+                </h2>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <p className="text-sm text-[var(--text-secondary)]">已激活的 InfoBrief 主题订阅</p>
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${subscriptions.length >= 3 ? "border-red-200/80 bg-red-50 text-red-600" : "border-surface-200 bg-surface-50 text-[var(--text-muted)]"}`}>
+                    {subscriptions.length}/3
+                  </span>
+                </div>
+              </div>
+              <button onClick={onBackToLanding} className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors self-start sm:self-auto">
+                新建订阅 →
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-pro-200 bg-pro-50/80 px-5 py-4 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center shadow-card">
+              <div className="flex items-start gap-3">
+                <div className="h-9 w-9 rounded-xl bg-pro-100 flex items-center justify-center text-pro-600">
+                  <StarIcon />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">InfoBrief <span className="text-pro-600">Pro</span></span>
+                    <span className="text-[10px] text-pro-600 border border-pro-200 rounded-full px-1.5 py-0.5 bg-white/80">即将推出</span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">无限订阅、团队共享、API 推送</p>
+                </div>
+              </div>
+              <button onClick={onUpgradePro} className="inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-medium bg-pro-600 text-white hover:bg-pro-700 transition-colors shadow-soft">
+                <ZapIcon />
+                升级 Pro
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <p className="text-xs text-[var(--text-muted)]">共 {subscriptions.length} 个订阅</p>
+
+              {subscriptions.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-surface-200 bg-surface-50/80 px-6 py-14 text-center">
+                  <p className="text-sm text-[var(--text-secondary)]">您还没有任何订阅</p>
+                  <button onClick={onBackToLanding} className="mt-2 text-sm font-medium text-brand-600 hover:text-brand-700">
+                    创建第一个主题 →
+                  </button>
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {subscriptions.map((sub) => (
+                    <li key={sub.id} className="card-premium rounded-2xl px-4 py-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2.5 mb-2">
+                          <span className="inline-flex items-center justify-center rounded-xl bg-surface-100 h-8 w-8 text-[var(--text-muted)]">
+                            <MailIcon />
+                          </span>
+                          <div className="truncate">
+                            <div className="text-sm font-semibold text-[var(--text-primary)] truncate">{sub.topic}</div>
+                            <div className="text-[11px] text-[var(--text-muted)] truncate">{sub.email}</div>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--text-secondary)]">
+                          <span className="inline-flex items-center gap-1"><ClockIcon className="w-3 h-3" />{sub.scheduleDisplay || (sub.frequency === "daily" ? "每天" : sub.frequency === "weekly" ? "每周" : "每月")}</span>
+                          <span className="inline-flex items-center gap-1"><BriefcaseIcon className="w-3 h-3" />{sub.userProfile?.jobTitle || "通用"}</span>
+                          <span className="inline-flex items-center gap-1"><SendIcon className="w-3 h-3 text-brand-500" />下期 {sub.nextScheduled || "—"}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button onClick={() => onPushSubscription(sub)} className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-medium text-white bg-brand-600 hover:bg-brand-700 transition-colors shadow-glow">
+                          <SendIcon className="w-3 h-3" /> 立即推送
+                        </button>
+                        <button onClick={() => onEdit(sub)} className="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 px-3.5 py-2 text-[11px] font-medium text-[var(--text-secondary)] hover:border-brand-500 hover:text-brand-600 bg-white transition-colors">
+                          <EditIcon /> 编辑
+                        </button>
+                        <button onClick={() => { if (window.confirm("确定要删除该订阅吗？此操作无法撤销。")) onUnsubscribe(sub.id); }} className="inline-flex items-center gap-1.5 rounded-xl border border-surface-200 px-3.5 py-2 text-[11px] text-[var(--text-muted)] hover:border-red-200 hover:text-red-600 hover:bg-red-50/50 bg-white transition-colors">
+                          <XIcon /> 删除
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-center sm:hidden">
+              <button onClick={onLogout} className="text-xs text-[var(--text-muted)] flex items-center gap-1 hover:text-[var(--text-primary)]">
+                <LogOutIcon /> 退出登录
+              </button>
+            </div>
+          </div>
+        );
+      };
+
+      // API 函数
+      const searchWithTavily = async (queries) => {
+        const TAVILY_API_KEY = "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";
+        const TAVILY_API_URL = "https://api.tavily.com/search";
+
+        const queryToUse = Array.isArray(queries) ? queries[0] : queries;
+
+        try {
+          const response = await fetch(TAVILY_API_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              api_key: TAVILY_API_KEY,
+              query: queryToUse,
+              topic: "news",
+              days: 60,
+              search_depth: "advanced",
+              include_answer: false,
+              max_results: 7
+            })
+          });
+          if (!response.ok) throw new Error(`Tavily API Error: ${response.status}`);
+          const data = await response.json();
+          return data;
+        } catch (error) {
+          console.error("Tavily search error (will use fallback):", error);
+          return { results: [] };
+        }
+      };
+
+      // 根据 scheduleConfig + frequency 计算下次推送时间字符串
+      const calculateNextScheduled = (scheduleConfig, frequency) => {
+        const now = new Date();
+        const next = new Date();
+        next.setHours(scheduleConfig.hour ?? 9, 0, 0, 0);
+        if (frequency === 'weekly') {
+          let dayDiff = (scheduleConfig.weekDay ?? 0) - next.getDay();
+          if (dayDiff <= 0 && next <= now) dayDiff += 7;
+          else if (dayDiff < 0) dayDiff += 7;
+          next.setDate(next.getDate() + dayDiff);
+        } else if (frequency === 'monthly') {
+          next.setDate(Math.min(scheduleConfig.monthDay ?? 1, 28));
+          if (next <= now) next.setMonth(next.getMonth() + 1);
+        } else {
+          if (next <= now) next.setDate(next.getDate() + 1);
+        }
+        return `${next.getFullYear()}/${next.getMonth()+1}/${next.getDate()} ${String(next.getHours()).padStart(2,'0')}:00`;
+      };
+
+      const sendEmailWithResend = async (to, subject, htmlContent) => {
+        const RESEND_API_KEY = "re_3Lka8wcB_MPPk7uEAph5czikmtRHvGypd";
+        const RESEND_API_URL = "https://api.resend.com/emails";
+        try {
+          const response = await fetch(RESEND_API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${RESEND_API_KEY}`
+            },
+            body: JSON.stringify({
+              from: "InfoBrief <onboarding@resend.dev>",
+              to: [to],
+              subject: subject,
+              html: htmlContent
+            })
+          });
+          if (!response.ok) {
+             const errData = await response.json();
+             throw new Error(`Resend API Error: ${errData.message || response.status}`);
+          }
+          return await response.json();
+        } catch (error) {
+          console.error("Email send failed:", error);
+          throw error;
+        }
+      };
+
+      // 主状态机
+      const App = () => {
+        const [currentUser, setCurrentUser] = useState(null);
+        
+        const [step, setStep] = useState("auth"); 
+        const [topic, setTopic] = useState("");
+        const [frequency, setFrequency] = useState("weekly");
+        const [scheduleConfig, setScheduleConfig] = useState({
+          hour: null, weekDay: null, monthDay: null
+        });
+        const [userProfile, setUserProfile] = useState({
+          jobTitle: "", modules: ""
+        });
+        const [subscriptions, setSubscriptions] = useState([]);
+        const [toast, setToast] = useState(null);
+        
+        // AI Workflow State
+        const [workflowStage, setWorkflowStage] = useState(null); // 'planning', 'searching', 'reading', 'reviewing'
+        const [aiContent, setAiContent] = useState(null);
+        const [currentSearchResults, setCurrentSearchResults] = useState(null);
+        const [isLoadingAI, setIsLoadingAI] = useState(false);
+        const [aiError, setAiError] = useState(null);
+
+        const [editingSubscriptionId, setEditingSubscriptionId] = useState(null);
+        const [refineInstruction, setRefineInstruction] = useState(null);
+        const [pendingPushSubId, setPendingPushSubId] = useState(null); // 立即推送：完成后发邮件并回 Dashboard
+
+        const handleLogin = (user) => {
+          setCurrentUser(user);
+          setSubscriptions(user.subscriptions || []);
+          setUserProfile(user.userProfile || { jobTitle: "", modules: "" });
+          if (user.subscriptions && user.subscriptions.length > 0) {
+            setStep("dashboard");
+          } else {
+            setStep("landing");
+          }
+        };
+
+        const handleLogout = () => {
+          setCurrentUser(null);
+          setSubscriptions([]);
+          setStep("auth");
+          setTopic("");
+          setEditingSubscriptionId(null);
+        };
+
+        useEffect(() => {
+          if (currentUser) {
+            const updatedUser = {
+              ...currentUser,
+              subscriptions: subscriptions,
+              userProfile: userProfile
+            };
+            fakeDB.saveUser(currentUser.email, updatedUser);
+          }
+        }, [subscriptions, userProfile]);
+
+        // 立即推送：在 result 阶段若存在待推送订阅，则发邮件并更新该订阅的 lastSent/nextScheduled
+        useEffect(() => {
+          if (step !== 'result' || !pendingPushSubId || !aiContent) return;
+          const sub = subscriptions.find((s) => s.id === pendingPushSubId);
+          if (!sub || !sub.email) {
+            setPendingPushSubId(null);
+            return;
+          }
+          const html = contentToEmailHtml(aiContent, sub.topic);
+          if (!html) {
+            setPendingPushSubId(null);
+            setToast("内容为空，无法推送");
+            return;
+          }
+          sendEmailWithResend(sub.email, `InfoBrief 简报: ${sub.topic}`, html)
+            .then(() => {
+              const nextScheduled = calculateNextScheduled(sub.scheduleConfig || {}, sub.frequency || 'weekly');
+              setSubscriptions((prev) =>
+                prev.map((s) =>
+                  s.id === pendingPushSubId
+                    ? {
+                        ...s,
+                        lastSent: new Date().toLocaleString(),
+                        nextScheduled
+                      }
+                    : s
+                )
+              );
+              setToast("简报已按设定推送到您的邮箱。");
+            })
+            .catch((e) => {
+              console.error(e);
+              setToast("邮件发送失败，请检查 API Key 或网络。");
+            })
+            .finally(() => {
+              setPendingPushSubId(null);
+              setStep("dashboard");
+            });
+        }, [step, pendingPushSubId, aiContent]);
+
+        // --- Core Workflow Execution ---
+        useEffect(() => {
+          if (step === "processing") {
+             const runWorkflow = async () => {
+                setIsLoadingAI(true);
+                setAiError(null);
+                
+                try {
+                    // 0. Check if it is a refine loop (skip search if possible, or re-review)
+                    // For this MVP, if refineInstruction exists, we jump to Reviewer
+                    let contentForReview = null;
+
+                    if (!refineInstruction) {
+                        // Node 1: Planner
+                        setWorkflowStage('planning');
+                        const queries = await AIService.plan(topic);
+                        
+                        // Node 2: Search (External Tool)
+                        setWorkflowStage('searching');
+                        let searchResults = await searchWithTavily(queries);
+                        if (!searchResults || typeof searchResults !== 'object') searchResults = { results: [] };
+                        if (!Array.isArray(searchResults.results)) searchResults.results = [];
+                        setCurrentSearchResults(searchResults);
+
+                        // Node 3: Reader & Writer（无结果时走兜底；传入 userProfile 以按期望分析模块组织总结）
+                        setWorkflowStage('reading');
+                        const draftContent = await AIService.readAndWrite(searchResults, topic, userProfile);
+                        contentForReview = draftContent;
+                    } else {
+                        // Refining: use existing search results but pass constraint
+                        contentForReview = JSON.stringify(aiContent); // Use previous JSON as draft
+                        // Or if we want to re-read from search results?
+                        // For simplicity, let's say refining adjusts the Reviewer step based on existing search data 
+                        // But strictly, we need the "text" draft. 
+                        // Let's assume we re-run Reviewer on the original search data + previous output.
+                        // Actually, easiest is to just re-run Reviewer with the constraint.
+                        setWorkflowStage('reviewing');
+                        // 无原始搜索数据时仍可用已有简报内容做优化，不抛错
+                        // Re-synthesize raw draft or just use previous output?
+                        // Let's re-use previous output as draft for the Reviewer to fix.
+                        contentForReview = JSON.stringify(aiContent);
+                    }
+
+                    // Node 4: Reviewer (with Feedback Loop)
+                    setWorkflowStage('reviewing');
+                    const reviewedJson = await AIService.review(contentForReview, userProfile, refineInstruction);
+                    setAiContent(reviewedJson);
+
+                    setIsLoadingAI(false);
+                    setRefineInstruction(null);
+                    setStep("result");
+
+                } catch (e) {
+                    console.error("Workflow failed", e);
+                    setAiError(e.message);
+                    setIsLoadingAI(false);
+                    setRefineInstruction(null);
+                    setStep("result"); // Show error state
+                }
+             };
+             
+             runWorkflow();
+          }
+        }, [step, topic]); // Dependency on step trigger
+
+        const handleEditSubscription = (sub) => {
+            setTopic(sub.topic);
+            setFrequency(sub.frequency);
+            setScheduleConfig(sub.scheduleConfig);
+            setUserProfile(sub.userProfile || userProfile); 
+            setEditingSubscriptionId(sub.id);
+            setStep("landing");
+        };
+
+        const handleStart = () => {
+          if (!editingSubscriptionId && subscriptions.length >= 3) {
+            setToast("免费版最多订阅3个主题，请升级 Pro 版本解锁更多。");
+            return;
+          }
+
+          if (scheduleConfig.hour === null) { setToast("请选择推送时间"); return; }
+          if (frequency === 'weekly' && scheduleConfig.weekDay === null) { setToast("请选择推送的星期"); return; }
+          if (frequency === 'monthly' && scheduleConfig.monthDay === null) { setToast("请选择推送的日期"); return; }
+          if (!topic) return;
+          
+          setAiContent(null);
+          setCurrentSearchResults(null);
+          setRefineInstruction(null);
+          setPendingPushSubId(null);
+          setStep("processing");
+        };
+
+        const handleConfirmSubscribe = () => {
+          if (!editingSubscriptionId && subscriptions.length >= 3) {
+            setToast("订阅数量已达上限 (3个)");
+            return;
+          }
+
+          const now = new Date();
+          const nextScheduled = calculateNextScheduled(scheduleConfig, frequency);
+
+          const formatScheduleDisplay = () => {
+             if (frequency === "daily") return "每天";
+             return frequency === "weekly" ? "每周" : "每月";
+          };
+
+          const subData = {
+            topic,
+            email: currentUser.email,
+            frequency,
+            scheduleConfig,
+            scheduleDisplay: formatScheduleDisplay(),
+            lastSent: now.toLocaleString(),
+            nextScheduled,
+            userProfile: {...userProfile} 
+          };
+
+          if (editingSubscriptionId) {
+             setSubscriptions(prev => prev.map(s => s.id === editingSubscriptionId ? { ...s, ...subData } : s));
+             setToast("订阅配置已更新！下期将应用新设置。");
+             setEditingSubscriptionId(null);
+             setStep("dashboard");
+          } else {
+             const newSub = {
+                 id: `${topic}-${currentUser.email}-${Date.now()}`,
+                 ...subData
+             };
+             setSubscriptions(prev => [...prev, newSub]);
+
+             const html = contentToEmailHtml(aiContent, topic);
+             if (html) {
+                sendEmailWithResend(currentUser.email, `InfoBrief 订阅确认: ${topic}`, html)
+                .then(() => {
+                    setToast("订阅成功！简报已发送到您的邮箱。");
+                    setStep("dashboard");
+                })
+                .catch((e) => {
+                    console.error(e);
+                    setToast("订阅成功（邮件发送受限，请检查 API Key）。");
+                    setStep("dashboard");
+                });
+             } else {
+                setToast("订阅成功！");
+                setStep("dashboard");
+             }
+          }
+        };
+
+        const handleRefine = (instruction) => {
+            setRefineInstruction(instruction || "请重新优化内容");
+            // Set step back to processing to trigger the workflow with constraint
+            setStep("processing");
+        };
+        
+        const handleUnsubscribe = (id) => setSubscriptions((prev) => prev.filter((s) => s.id !== id));
+        const handleUpgradePro = () => setToast("Pro 版本功能即将推出");
+
+        // 按订阅设定立即生成并推送最新简报到邮箱（打通推送机制）
+        const handlePushSubscription = (sub) => {
+          setTopic(sub.topic);
+          setFrequency(sub.frequency || "weekly");
+          setScheduleConfig(sub.scheduleConfig || { hour: null, weekDay: null, monthDay: null });
+          setUserProfile(sub.userProfile || userProfile);
+          setPendingPushSubId(sub.id);
+          setAiContent(null);
+          setAiError(null);
+          setRefineInstruction(null);
+          setStep("processing");
+        };
+
+        const handleGoDashboard = () => {
+            setEditingSubscriptionId(null);
+            setStep("dashboard");
+            setTopic("");
+        }
+
+        return (
+          <Layout user={currentUser} onLogout={handleLogout}>
+            {step === "auth" && (
+              <AuthScreen onLogin={handleLogin} />
+            )}
+            
+            {step === "landing" && (
+              <Landing
+                topic={topic}
+                email={currentUser?.email || ""}
+                frequency={frequency}
+                scheduleConfig={scheduleConfig}
+                userProfile={userProfile}
+                setTopic={setTopic}
+                setFrequency={setFrequency}
+                setScheduleConfig={setScheduleConfig}
+                setUserProfile={setUserProfile}
+                onStart={handleStart}
+                currentSubCount={subscriptions.length}
+                onGoDashboard={handleGoDashboard}
+                isEditing={!!editingSubscriptionId} 
+              />
+            )}
+            
+            {step === "processing" && <Processing topic={topic} workflowStage={workflowStage} />}
+            
+            {step === "result" && (
+              <ResultView
+                topic={topic}
+                aiContent={aiContent}
+                searchResults={currentSearchResults}
+                isLoading={isLoadingAI}
+                error={aiError}
+                onRefine={handleRefine}
+                onConfirm={handleConfirmSubscribe}
+                onGoDashboard={handleGoDashboard}
+                isEditing={!!editingSubscriptionId}
+                pendingPush={!!pendingPushSubId}
+              />
+            )}
+            
+            {step === "dashboard" && (
+              <Dashboard
+                subscriptions={subscriptions}
+                onUnsubscribe={handleUnsubscribe}
+                onEdit={handleEditSubscription}
+                onPushSubscription={handlePushSubscription}
+                onUpgradePro={handleUpgradePro}
+                onBackToLanding={() => {
+                    setEditingSubscriptionId(null);
+                    setTopic("");
+                    setStep("landing");
+                }}
+                onLogout={handleLogout}
+              />
+            )}
+
+            {toast && (
+              <div className="fixed bottom-6 right-6 z-50 w-full max-w-sm px-4 sm:px-0 sm:max-w-md">
+                <div className="rounded-2xl border border-surface-200 bg-white shadow-soft overflow-hidden flex">
+                  <div className={`w-1 flex-shrink-0 ${toast.includes("Pro") ? "bg-pro-500" : "bg-brand-500"}`} />
+                  <div className="flex-1 min-w-0 flex items-center gap-3 py-3.5 pl-4 pr-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-[var(--text-primary)] font-medium leading-relaxed">
+                        {toast.includes("Pro")
+                          ? toast.split(/(Pro)/g).map((p, i) => p === "Pro" ? <span key={i} className="text-pro-600 font-semibold">Pro</span> : p)
+                          : toast}
+                      </p>
+                    </div>
+                    <button onClick={() => setToast(null)} className="flex-shrink-0 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs py-1 px-2 rounded-lg hover:bg-surface-100 transition-colors">关闭</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </Layout>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
